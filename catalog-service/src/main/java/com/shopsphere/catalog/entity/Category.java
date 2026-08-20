@@ -14,6 +14,9 @@ public class Category {
     @Column(unique = true)
     private String name;
     private String description;
+    
+    @Column(name = "image_url")
+    private String imageUrl;
 
     @OneToMany(mappedBy = "category")
     private List<Product> products;
@@ -21,10 +24,11 @@ public class Category {
     // Constructors
     public Category() {}
 
-    public Category(Long id, String name, String description, List<Product> products) {
+    public Category(Long id, String name, String description, String imageUrl, List<Product> products) {
         this.id = id;
         this.name = name;
         this.description = description;
+        this.imageUrl = imageUrl;
         this.products = products;
     }
 
@@ -37,6 +41,9 @@ public class Category {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
 
     public List<Product> getProducts() { return products; }
     public void setProducts(List<Product> products) { this.products = products; }

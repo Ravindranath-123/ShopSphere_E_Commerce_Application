@@ -1,11 +1,27 @@
 package com.shopsphere.gateway.config;
 
+import java.net.URI;
 import org.springframework.context.annotation.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.web.server.WebFilter;
 
 @Configuration
 public class SecurityConfig {
+
+    @Bean
+    public WebFilter swaggerRedirectFilter() {
+        return (exchange, chain) -> {
+            String path = exchange.getRequest().getURI().getPath();
+            if ("/swagger-ui/index.html".equalsIgnoreCase(path) || "/swagger-ui/".equalsIgnoreCase(path) || "/swagger-ui".equalsIgnoreCase(path)) {
+                exchange.getResponse().setStatusCode(HttpStatus.FOUND);
+                exchange.getResponse().getHeaders().setLocation(URI.create("/swagger-ui.html"));
+                return exchange.getResponse().setComplete();
+            }
+            return chain.filter(exchange);
+        };
+    }
 
     @Bean
     public SecurityWebFilterChain springSecurityFilterChain(ServerHttpSecurity http) {

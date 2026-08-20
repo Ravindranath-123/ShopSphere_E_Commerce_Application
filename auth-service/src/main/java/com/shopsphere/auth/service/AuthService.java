@@ -10,4 +10,7 @@ public interface AuthService {
     void sendOtp(String email);
 
     void resetPassword(String email, String otp, String newPassword);
+    
+    RefreshTokenService getRefreshTokenService();
+    com.shopsphere.auth.util.JwtUtil getJwtUtil();
 }

@@ -22,7 +22,8 @@ public class CategoryServiceImpl implements CategoryService {
         return new CategoryDTO(
                 category.getId(),
                 category.getName(),
-                category.getDescription()
+                category.getDescription(),
+                category.getImageUrl()
         );
     }
 

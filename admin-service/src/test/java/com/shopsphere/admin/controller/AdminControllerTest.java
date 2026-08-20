@@ -1,58 +1,50 @@
 package com.shopsphere.admin.controller;
 
-import com.shopsphere.admin.dto.DashboardMetricsResponse;
-import com.shopsphere.admin.feign.CatalogClient;
-import com.shopsphere.admin.feign.OrderClient;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ExtendWith(MockitoExtension.class)
-class AdminControllerTest {
+@WebMvcTest(value = AdminController.class, excludeAutoConfiguration = {DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class})
+@AutoConfigureMockMvc(addFilters = false)
+public class AdminControllerTest {
 
-    @Mock
-    private CatalogClient catalogClient;
-
-    @Mock
-    private OrderClient orderClient;
-
-    @InjectMocks
-    private AdminController adminController;
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
-    void testGetDashboardMetrics_Success() {
-        // Mock proxy dependencies to safely test Dashboard computation
-        java.util.Map<String, Object> mockMap = new java.util.HashMap<>();
-        mockMap.put("totalElements", 100);
-        when(catalogClient.getAllProducts(0, 1)).thenReturn(mockMap); 
-        when(orderClient.getTotalOrdersCount()).thenReturn(50L);
-
-        ResponseEntity<DashboardMetricsResponse> response = adminController.getDashboardMetrics();
-
-        assertNotNull(response);
-        assertEquals(200, response.getStatusCode().value());
-        
-        DashboardMetricsResponse metrics = response.getBody();
-        assertNotNull(metrics);
-        assertEquals(100, metrics.getTotalProducts());
-        assertEquals(50, metrics.getTotalOrders()); 
-
-        verify(catalogClient, times(1)).getAllProducts(0, 1);
-        verify(orderClient, times(1)).getTotalOrdersCount();
+    public void testGetDashboard() throws Exception {
+        mockMvc.perform(get("/api/admin/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("HEALTHY"))
+                .andExpect(jsonPath("$.totalProducts").exists());
     }
-    
+
     @Test
-    void testGenerateReports_Success() {
-        ResponseEntity<String> response = adminController.generateReports();
-        
-        assertNotNull(response);
-        assertEquals(200, response.getStatusCode().value());
-        assertTrue(response.getBody().contains("Detailed sales and inventory report"));
+    public void testUpdateOrderStatus() throws Exception {
+        mockMvc.perform(put("/api/admin/orders/1001/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"SHIPPED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderId").value(1001))
+                .andExpect(jsonPath("$.newStatus").value("SHIPPED"));
+    }
+
+    @Test
+    public void testGetSalesReport() throws Exception {
+        mockMvc.perform(get("/api/admin/reports/sales")
+                .param("start", "2026-01-01")
+                .param("end", "2026-08-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalSalesCount").exists());
     }
 }

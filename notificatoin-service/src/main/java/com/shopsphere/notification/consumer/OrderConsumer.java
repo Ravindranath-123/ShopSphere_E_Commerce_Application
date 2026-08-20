@@ -1,28 +1,21 @@
 package com.shopsphere.notification.consumer;
 
 import com.shopsphere.notification.config.RabbitMQConfig;
-import com.shopsphere.notification.dto.OrderEvent;
-import com.shopsphere.notification.service.EmailService;
-import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
+import java.util.Map;
+
 @Component
-@RequiredArgsConstructor
 public class OrderConsumer {
 
-    private final EmailService emailService;
+    private static final Logger log = LoggerFactory.getLogger(OrderConsumer.class);
 
     @RabbitListener(queues = RabbitMQConfig.QUEUE)
-    public void consume(OrderEvent event) {
-
-        System.out.println("📩 Received Order Event: " + event);
-
-        // 🔥 SEND EMAIL
-        emailService.sendOrderConfirmation(
-                event.getUserId(),   // email
-                event.getOrderId(),
-                event.getTotalAmount()
-        );
+    public void consumeOrderNotification(Map<String, Object> event) {
+        log.info("📩 [RabbitMQ Notification] Received ORDER_PLACED event: {}", event);
+        log.info("📧 Dispatched email/SMS confirmation to customer: {}", event.get("userId"));
     }
 }

@@ -1,19 +1,19 @@
 version: '3.8'
 
 services:
-  # Infrastructure Services
+  # MySQL Relational Database Service
   mysql-db:
-    image: mysql:8
+    image: mysql:9.1
     container_name: mysql-db
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: Abhi@11399
+      MYSQL_ROOT_PASSWORD: rootpassword
     ports:
       - "3306:3306"
     volumes:
-      - mysql-data:/var/lib/mysql
-      - ./mysql-init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./mysql-init.sql:/docker-entrypoint-initdb.d/mysql-init.sql
 
+  # Message Broker & Distributed Tracing
   rabbitmq:
     image: rabbitmq:3-management
     container_name: rabbitmq
@@ -27,24 +27,21 @@ services:
     ports:
       - "9411:9411"
 
-  # Core Services
+  # Service Discovery
   eureka-service:
     build: ./eureka-service
     container_name: eureka-service
     ports:
       - "8761:8761"
-    environment:
-      - SPRING_PROFILES_ACTIVE=docker
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-service:8761/eureka/
 
+  # Config Server
   config-server:
     build: ./config-server
     container_name: config-server
     ports:
       - "8888:8888"
-    environment:
-      - SPRING_PROFILES_ACTIVE=docker
 
+  # API Gateway
   api-gateway:
     build: ./api-gateway
     container_name: api-gateway
@@ -52,27 +49,16 @@ services:
       - "8089:8089"
     depends_on:
       - eureka-service
-      - config-server
-    environment:
-      - SERVER_PORT=8089
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-service:8761/eureka/
-      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
 
+  # Core Business Services
   auth-service:
     build: ./auth-service
     container_name: auth-service
     ports:
       - "8087:8087"
     depends_on:
-      - mysql-db
       - eureka-service
-      - config-server
-    environment:
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-service:8761/eureka/
-      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/auth_db?createDatabaseIfNotExist=true
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+      - mysql-db
 
   catalog-service:
     build: ./catalog-service
@@ -80,14 +66,8 @@ services:
     ports:
       - "8088:8088"
     depends_on:
-      - mysql-db
       - eureka-service
-      - config-server
-    environment:
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-service:8761/eureka/
-      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/catalog?createDatabaseIfNotExist=true
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+      - mysql-db
 
   order-service:
     build: ./order-service
@@ -95,16 +75,18 @@ services:
     ports:
       - "8086:8086"
     depends_on:
+      - eureka-service
       - mysql-db
       - rabbitmq
+
+  admin-service:
+    build: ./admin-service
+    container_name: admin-service
+    ports:
+      - "8084:8084"
+    depends_on:
       - eureka-service
-      - config-server
-    environment:
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-service:8761/eureka/
-      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/order_db?createDatabaseIfNotExist=true
-      - SPRING_RABBITMQ_HOST=rabbitmq
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+      - mysql-db
 
   notificatoin-service:
     build: ./notificatoin-service
@@ -112,30 +94,5 @@ services:
     ports:
       - "8085:8085"
     depends_on:
-      - mysql-db
+      - eureka-service
       - rabbitmq
-      - eureka-service
-      - config-server
-    environment:
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-service:8761/eureka/
-      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/notification_db?createDatabaseIfNotExist=true
-      - SPRING_RABBITMQ_HOST=rabbitmq
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
-
-  admin-service:
-    build: ./admin-service
-    container_name: admin-service
-    ports:
-      - "8084:8084" 
-    depends_on:
-      - eureka-service
-      - config-server
-    environment:
-      - SERVER_PORT=8084
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-service:8761/eureka/
-      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
-      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
-
-volumes:
-  mysql-data:

@@ -1,23 +1,26 @@
 server:
-  forward-headers-strategy: framework
+  port: 8088
 
 spring:
   application:
     name: catalog-service
-
   config:
     import: optional:configserver:http://localhost:8888
+  datasource:
+    url: jdbc:mysql://localhost:3306/catalog_db?createDatabaseIfNotExist=true
+    username: root
+    password: root123
+  jpa:
+    database-platform: org.hibernate.dialect.MySQLDialect
+    hibernate:
+      ddl-auto: update
 
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka
+      defaultZone: http://localhost:8761/eureka/
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: "*"
   tracing:
     sampling:
       probability: 1.0

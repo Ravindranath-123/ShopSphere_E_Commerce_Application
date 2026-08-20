@@ -15,7 +15,13 @@ public class Product {
     private double price;
     private int stock;
     private String brand;
+    
+    @Column(name = "image_url")
     private String imageUrl;
+    
+    @Column(name = "thumbnail")
+    private String thumbnail;
+    
     private boolean isFeatured;
 
  
@@ -28,7 +34,7 @@ public class Product {
     // Constructors
     public Product() {}
 
-    public Product(Long id, String name, String description, double price, int stock, String brand, String imageUrl, boolean isFeatured, Category category) {
+    public Product(Long id, String name, String description, double price, int stock, String brand, String imageUrl, String thumbnail, boolean isFeatured, Category category) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -36,6 +42,7 @@ public class Product {
         this.stock = stock;
         this.brand = brand;
         this.imageUrl = imageUrl;
+        this.thumbnail = thumbnail;
         this.isFeatured = isFeatured;
         this.category = category;
     }
@@ -64,6 +71,9 @@ public class Product {
 
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    
+    public String getThumbnail() { return thumbnail; }
+    public void setThumbnail(String thumbnail) { this.thumbnail = thumbnail; }
 
     public boolean isFeatured() { return isFeatured; }
     public void setFeatured(boolean featured) { isFeatured = featured; }

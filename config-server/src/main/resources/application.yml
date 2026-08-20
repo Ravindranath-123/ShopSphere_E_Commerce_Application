@@ -9,5 +9,5 @@ spring:
     config:
       server:
         git:
-          uri: https://github.com/abhinavbestha26/Shopsphere-central-config
+          uri: https://github.com/Ravindranath-123/ShopSphere_config
           clone-on-start: true

@@ -8,6 +8,8 @@ import com.example.demo.producer.OrderProducer;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.service.CartService;
 import com.example.demo.service.OrderService;
+import com.example.demo.service.RazorpayService;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +25,7 @@ public class OrderServiceImpl implements OrderService {
     private final CatalogClient catalogClient;
     private final OrderProducer orderProducer;
     private final CartService cartService;
+    private final RazorpayService razorpayService;
 
     @Override
     public OrderResponse createOrder(CreateOrderRequest request, String email) {
@@ -87,6 +90,8 @@ public class OrderServiceImpl implements OrderService {
                 .orderId(savedOrder.getId())
                 .totalAmount(savedOrder.getTotalAmount())
                 .status(savedOrder.getStatus().name())
+                .userId(savedOrder.getUserId())
+                .createdAt(savedOrder.getCreatedAt())
                 .items(itemResponses)
                 .build();
     }
@@ -234,6 +239,57 @@ public class OrderServiceImpl implements OrderService {
         return "Payment of " + savedOrder.getTotalAmount() + " processed successfully using " + request.getPaymentMethod();
     }
 
+    @Override
+    public RazorpayResponse createRazorpayOrder(Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found with id: " + orderId));
+
+        if (order.getStatus() == OrderStatus.PAID) {
+            throw new RuntimeException("Order is already paid");
+        }
+
+        com.razorpay.Order razorpayOrder = razorpayService.createOrder(order.getTotalAmount(), String.valueOf(orderId));
+
+        return RazorpayResponse.builder()
+                .razorpayOrderId(razorpayOrder.get("id"))
+                .amount(order.getTotalAmount())
+                .currency("INR") // Match RazorpayService
+                .key(razorpayService.getKeyId())
+                .build();
+    }
+
+    @Override
+    public String verifyRazorpayPayment(Long orderId, RazorpayVerificationRequest request) {
+        boolean isValid = razorpayService.verifySignature(
+                request.getRazorpayOrderId(),
+                request.getRazorpayPaymentId(),
+                request.getRazorpaySignature()
+        );
+
+        if (!isValid) {
+            throw new RuntimeException("Payment verification failed. Invalid signature.");
+        }
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found with id: " + orderId));
+
+        if (order.getStatus() != OrderStatus.PAID) {
+            order.setStatus(OrderStatus.PAID);
+            Order savedOrder = orderRepository.save(order);
+
+            // 🔥 SEND EVENT TO RABBITMQ (Notification Service consumes this)
+            OrderEvent event = new OrderEvent();
+            event.setOrderId(savedOrder.getId());
+            event.setUserId(savedOrder.getUserId()); 
+            event.setTotalAmount(savedOrder.getTotalAmount());
+            event.setStatus(savedOrder.getStatus().name());
+
+            orderProducer.sendOrderEvent(event);
+        }
+
+        return "Razorpay payment verified successfully for order " + orderId;
+    }
+
     private OrderResponse mapToResponse(Order order) {
 
         List<OrderItemResponse> itemResponses = order.getItems().stream()
@@ -248,6 +304,8 @@ public class OrderServiceImpl implements OrderService {
                 .orderId(order.getId())
                 .totalAmount(order.getTotalAmount())
                 .status(order.getStatus().name())
+                .userId(order.getUserId())
+                .createdAt(order.getCreatedAt())
                 .items(itemResponses)
                 .build();
     }

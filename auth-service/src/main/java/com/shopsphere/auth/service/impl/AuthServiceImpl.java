@@ -13,6 +13,9 @@ import lombok.RequiredArgsConstructor;
 
 import java.time.LocalDateTime;
 
+import com.shopsphere.auth.entity.RefreshToken;
+import com.shopsphere.auth.service.RefreshTokenService;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -25,6 +28,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtUtil jwtUtil;
     private final PasswordResetRepository passwordResetRepository;
     private final EmailService emailService;
+    private final RefreshTokenService refreshTokenService;
 
     @Override
     public void register(RegisterRequest request) {
@@ -50,8 +54,9 @@ public class AuthServiceImpl implements AuthService {
         }
 
         String token = jwtUtil.generateToken(user.getEmail(), user.getRole().name());
+        RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getId());
 
-        return new AuthResponse(token);
+        return new AuthResponse(token, refreshToken.getToken());
     }
     @Override
     public void sendOtp(String email) {
@@ -87,5 +92,15 @@ public class AuthServiceImpl implements AuthService {
 
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
+    }
+
+    @Override
+    public RefreshTokenService getRefreshTokenService() {
+        return this.refreshTokenService;
+    }
+
+    @Override
+    public JwtUtil getJwtUtil() {
+        return this.jwtUtil;
     }
 }

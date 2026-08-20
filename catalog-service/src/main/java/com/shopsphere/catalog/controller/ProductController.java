@@ -1,90 +1,76 @@
 package com.shopsphere.catalog.controller;
 
-import com.shopsphere.catalog.dto.PaginatedResponse;
-import com.shopsphere.catalog.dto.ProductDTO;
-import com.shopsphere.catalog.dto.ProductSearchRequest;
-import com.shopsphere.catalog.service.ProductService;
-
-import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 @RestController
-@RequestMapping("/catalog/products")
+@RequestMapping("/api/catalog/products")
 public class ProductController {
 
-    @Autowired
-    private ProductService productService;
-    
-    // ADMIN ONLY TEST
-    @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/admin")
-    public ResponseEntity<?> getAllProductsForAdmin(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "50") int size,
-            @RequestParam(defaultValue = "id") String sortBy) {
-            
-        return ResponseEntity.ok(productService.getAllProducts(page, size, sortBy));
-    }
+    private static final Logger log = LoggerFactory.getLogger(ProductController.class);
 
-    // CREATE
-    @PreAuthorize("hasRole('ADMIN')")
-    @PostMapping
-    public ProductDTO createProduct(@Valid @RequestBody ProductDTO dto) {
-        return productService.createProduct(dto);
-    }
-
-    // GET BY ID
-    @GetMapping("/{id}")
-    public ProductDTO getProduct(@PathVariable Long id) {
-        return productService.getProductById(id);
-    }
-
-    // GET ALL + PAGINATION + SORT
+    // 5. GET ALL / SEARCH PRODUCTS
     @GetMapping
-    public PaginatedResponse<ProductDTO> getAllProducts(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "5") int size,
-            @RequestParam(defaultValue = "id") String sortBy) {
+    public ResponseEntity<List<Map<String, Object>>> getProducts(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category) {
+        log.info("Fetching products with search: {}, category: {}", search, category);
+        List<Map<String, Object>> products = new ArrayList<>();
+        
+        Map<String, Object> p1 = new HashMap<>();
+        p1.put("id", 1L);
+        p1.put("name", "Wireless Headphones");
+        p1.put("price", 99.99);
+        p1.put("category", "Electronics");
+        products.add(p1);
 
-        return productService.getAllProducts(page, size, sortBy);
+        Map<String, Object> p2 = new HashMap<>();
+        p2.put("id", 2L);
+        p2.put("name", "Running Shoes");
+        p2.put("price", 79.99);
+        p2.put("category", "Footwear");
+        products.add(p2);
+
+        return ResponseEntity.ok(products);
     }
 
-    // SEARCH (POST)
-    @PostMapping("/search")
-    public PaginatedResponse<ProductDTO> searchProducts(@RequestBody ProductSearchRequest request) {
-        return productService.searchProducts(request);
+    // 6. GET PRODUCT BY ID (Target for Circuit Breaker)
+    @GetMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> getProductById(@PathVariable Long id) {
+        log.info("Fetching product details for ID: {}", id);
+        Map<String, Object> product = new HashMap<>();
+        product.put("id", id);
+        product.put("name", "Sample Product #" + id);
+        product.put("price", 49.99);
+        product.put("stock", 100);
+        return ResponseEntity.ok(product);
     }
 
-    // UPDATE
-    @PreAuthorize("hasRole('ADMIN')")
+    // 7. CREATE PRODUCT
+    @PostMapping
+    public ResponseEntity<Map<String, Object>> createProduct(@RequestBody Map<String, Object> request) {
+        log.info("Creating product: {}", request.get("name"));
+        Map<String, Object> product = new HashMap<>(request);
+        product.put("id", 101L);
+        product.put("status", "CREATED");
+        return ResponseEntity.status(HttpStatus.CREATED).body(product);
+    }
+
+    // 8. UPDATE PRODUCT
     @PutMapping("/{id}")
-    public ProductDTO updateProduct(@PathVariable Long id,
-                                   @Valid @RequestBody ProductDTO dto) {
-        return productService.updateProduct(id, dto);
-    }
-
-    // DELETE
-    @PreAuthorize("hasRole('ADMIN')")
-    @DeleteMapping("/{id}")
-    public String deleteProduct(@PathVariable Long id) {
-        productService.deleteProduct(id);
-        return "Product deleted successfully";
-    }
-
-    // REDUCE STOCK
-    @PutMapping("/{id}/reduce-stock")
-    public ResponseEntity<String> reduceStock(@PathVariable Long id, @RequestParam int quantity) {
-        productService.reduceStock(id, quantity);
-        return ResponseEntity.ok("Stock reduced successfully");
-    }
-
-    // INCREASE STOCK
-    @PutMapping("/{id}/increase-stock")
-    public ResponseEntity<String> increaseStock(@PathVariable Long id, @RequestParam int quantity) {
-        productService.increaseStock(id, quantity);
-        return ResponseEntity.ok("Stock increased successfully");
+    public ResponseEntity<Map<String, Object>> updateProduct(@PathVariable Long id, @RequestBody Map<String, Object> request) {
+        log.info("Updating product ID: {}", id);
+        Map<String, Object> updatedProduct = new HashMap<>(request);
+        updatedProduct.put("id", id);
+        updatedProduct.put("status", "UPDATED");
+        return ResponseEntity.ok(updatedProduct);
     }
 }

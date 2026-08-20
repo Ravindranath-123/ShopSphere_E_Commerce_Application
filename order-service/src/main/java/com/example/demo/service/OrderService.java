@@ -21,5 +21,8 @@ public interface OrderService {
     
     OrderResponse placeOrderFromCart(String email);
     String processPayment(PaymentRequest request);
+    
+    com.example.demo.dto.RazorpayResponse createRazorpayOrder(Long orderId);
+    String verifyRazorpayPayment(Long orderId, com.example.demo.dto.RazorpayVerificationRequest request);
 
 }
